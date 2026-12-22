@@ -295,6 +295,7 @@ static NSDate *SLNextMidnight(void) {
 - (void)start {
     if (_timer) return;
     SLInstallYouTubeSettings(); // au cas où les classes n'étaient pas encore là au chargement
+    SLFinishInstall();
     [self log:[NSString stringWithFormat:@"ShortLimiter %s chargé dans %@ (%@)", SL_VERSION,
                NSBundle.mainBundle.bundleIdentifier,
                [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"]]];
@@ -707,5 +708,6 @@ static NSDate *SLNextMidnight(void) {
 
 __attribute__((constructor)) static void SLInit(void) {
     SLInstallYouTubeSettings();
+    SLFinishInstall(); // onglet « Finir » dans la barre du bas
     dispatch_async(dispatch_get_main_queue(), ^{ [[SLCore shared] start]; });
 }

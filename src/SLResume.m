@@ -183,8 +183,44 @@ void SLResumeTick(BOOL onShorts) {
     if (t >= total - 20) {
         if (gStore[vid]) { [gStore removeObjectForKey:vid]; gDirty = YES; } // vidéo finie : on repartira du début
     } else if (t >= 15) {
-        gStore[vid] = @{@"t": @(floor(t)), @"d": @(total), @"at": @(NSDate.date.timeIntervalSince1970)};
+        NSMutableDictionary *e = [gStore[vid] mutableCopy] ?: [NSMutableDictionary dictionary];
+        e[@"t"] = @(floor(t));
+        e[@"d"] = @(total);
+        e[@"at"] = @(NSDate.date.timeIntervalSince1970);
+        gStore[vid] = e;
         gDirty = YES;
     }
     if (gDirty && (!gLastSave || -gLastSave.timeIntervalSinceNow > 5)) SLResumeFlush();
+}
+
+#pragma mark - Pour l'onglet « Finir »
+
+NSArray<NSDictionary *> *SLResumeEntries(void) {
+    SLResumeLoad();
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSString *vid in gStore) {
+        NSMutableDictionary *e = [gStore[vid] mutableCopy];
+        e[@"id"] = vid;
+        [out addObject:e];
+    }
+    [out sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) { return [b[@"at"] compare:a[@"at"]]; }];
+    return out;
+}
+
+void SLResumeRemove(NSString *vid) {
+    SLResumeLoad();
+    if (!vid || !gStore[vid]) return;
+    [gStore removeObjectForKey:vid];
+    gDirty = YES;
+    SLResumeFlush();
+}
+
+void SLResumeSetMeta(NSString *vid, NSString *title, NSString *channel) {
+    SLResumeLoad();
+    NSMutableDictionary *e = [gStore[vid] mutableCopy];
+    if (!e) return;
+    if (title.length) e[@"ti"] = title;
+    if (channel.length) e[@"ch"] = channel;
+    gStore[vid] = e;
+    gDirty = YES;
 }

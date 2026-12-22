@@ -81,3 +81,9 @@ void SLResumeTick(BOOL onShorts);
 void SLResumeFlush(void);
 BOOL SLResumeEnabled(void);
 void SLResumeSetEnabled(BOOL on);
+NSArray<NSDictionary *> *SLResumeEntries(void);   // id, t, d, at, ti (titre), ch (chaîne) ; plus récentes d'abord
+void SLResumeRemove(NSString *vid);
+void SLResumeSetMeta(NSString *vid, NSString *title, NSString *channel);
+// Onglet « Finir » dans la barre du bas de YouTube
+void SLFinishInstall(void);
+void SLFinishHide(void);

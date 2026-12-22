@@ -37,6 +37,10 @@ téléchargée, embarquée ni publiée** : tu fournis toi-même ton app.
   l'iPhone, même si l'historique YouTube est en pause. Quand tu y reviens, elle repart à cet endroit et le message
   « Retour là où vous vous êtes arrêté » s'affiche 3 secondes. Une vidéo regardée jusqu'au bout repart du début.
   Option « Reprendre les vidéos » dans la rubrique Shorts Limiter.
+- **Onglet « Finir »** dans la barre du bas, juste avant « Abonnements » : comme l'accueil (grande miniature, titre,
+  chaîne), toutes les vidéos commencées et pas finies, avec la barre rouge de progression, le temps restant et
+  « reprendre à … ». Toucher une vidéo l'ouvre et elle repart là où tu t'étais arrêté ; balayer vers la gauche la
+  retire. Toucher un autre onglet ferme « Finir ».
 - **Journal** : `Documents/ShortLimiter-journal.txt` de l'app, aussi visible et partageable depuis les réglages
   (« Voir le journal »). Il liste les écrans vus (nom de classe et part de l'écran) pour ajuster la détection.
 
