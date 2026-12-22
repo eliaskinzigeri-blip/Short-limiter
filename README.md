@@ -41,6 +41,9 @@ téléchargée, embarquée ni publiée** : tu fournis toi-même ton app.
   chaîne), toutes les vidéos commencées et pas finies, avec la barre rouge de progression, le temps restant et
   « reprendre à … ». Toucher une vidéo l'ouvre et elle repart là où tu t'étais arrêté ; balayer vers la gauche la
   retire. Toucher un autre onglet ferme « Finir ».
+  Anciennes vidéos : au premier lancement, le tweak lit ton fil **Abonnements** (avec la connexion de l'app) et y
+  reprend les vidéos que tu avais commencées avant le tweak (barre rouge de YouTube). Les suivantes sont relevées
+  pendant la lecture, quelle que soit la chaîne (sauf les aperçus du fil). Bouton ↻ dans « Finir » pour relire le fil.
 - **Journal** : `Documents/ShortLimiter-journal.txt` de l'app, aussi visible et partageable depuis les réglages
   (« Voir le journal »). Il liste les écrans vus (nom de classe et part de l'écran) pour ajuster la détection.
 

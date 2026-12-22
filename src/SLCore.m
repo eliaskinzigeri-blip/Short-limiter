@@ -709,5 +709,6 @@ static NSDate *SLNextMidnight(void) {
 __attribute__((constructor)) static void SLInit(void) {
     SLInstallYouTubeSettings();
     SLFinishInstall(); // onglet « Finir » dans la barre du bas
+    SLImportInstall(); // connexion de l'app pour reprendre les anciennes vidéos des abonnements
     dispatch_async(dispatch_get_main_queue(), ^{ [[SLCore shared] start]; });
 }

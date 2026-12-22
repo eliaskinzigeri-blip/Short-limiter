@@ -249,3 +249,15 @@ void SLResumeSetMeta(NSString *vid, NSString *title, NSString *channel) {
     gStore[vid] = e;
     gDirty = YES;
 }
+
+/// Ajoute une vidéo commencée avant le tweak (sans écraser une position déjà gardée).
+BOOL SLResumeAddOld(NSString *vid, double t, double d, NSString *title, NSString *channel, double at) {
+    SLResumeLoad();
+    if (!vid.length || gStore[vid] || t < 15 || d <= 0 || t >= d - 20) return NO;
+    NSMutableDictionary *e = [@{@"t": @(floor(t)), @"d": @(d), @"at": @(at), @"old": @YES} mutableCopy];
+    if (title.length) e[@"ti"] = title;
+    if (channel.length) e[@"ch"] = channel;
+    gStore[vid] = e;
+    gDirty = YES;
+    return YES;
+}

@@ -305,6 +305,23 @@ static SLFinishSource *gSource;
     return [UISwipeActionsConfiguration configurationWithActions:@[del]];
 }
 
+/// Relit le fil Abonnements pour y reprendre les vidéos commencées
+- (void)syncTapped:(UIButton *)b {
+    b.enabled = NO;
+    SLImportSubscriptions(YES, ^(NSUInteger added, NSString *status) {
+        b.enabled = YES;
+        gItems = SLResumeEntries();
+        gCount.text = [NSString stringWithFormat:@"%lu", (unsigned long)gItems.count];
+        [gTable reloadData];
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Abonnements" message:status ?: @"Terminé"
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+        [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+        UIViewController *top = gOverlay.window.rootViewController;
+        while (top.presentedViewController) top = top.presentedViewController;
+        [top presentViewController:a animated:YES completion:nil];
+    });
+}
+
 - (void)otherTab {
     SLFinishHide();
 }
@@ -350,6 +367,19 @@ static void SLBuildOverlay(void) {
     gCount.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
     gCount.textColor = SL_SUB;
     [header addSubview:gCount];
+    UIButton *sync = [UIButton buttonWithType:UIButtonTypeSystem];
+    sync.translatesAutoresizingMaskIntoConstraints = NO;
+    [sync setImage:[UIImage systemImageNamed:@"arrow.clockwise" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
+    sync.tintColor = SL_TEXT;
+    sync.accessibilityLabel = @"Reprendre les vidéos commencées des abonnements";
+    [sync addTarget:gSource action:@selector(syncTapped:) forControlEvents:UIControlEventTouchUpInside];
+    [header addSubview:sync];
+    [NSLayoutConstraint activateConstraints:@[
+        [sync.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-8],
+        [sync.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+        [sync.widthAnchor constraintEqualToConstant:44],
+        [sync.heightAnchor constraintEqualToConstant:44],
+    ]];
 
     gTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     gTable.translatesAutoresizingMaskIntoConstraints = NO;

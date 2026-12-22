@@ -84,6 +84,10 @@ void SLResumeSetEnabled(BOOL on);
 NSArray<NSDictionary *> *SLResumeEntries(void);   // id, t, d, at, ti (titre), ch (chaîne) ; plus récentes d'abord
 void SLResumeRemove(NSString *vid);
 void SLResumeSetMeta(NSString *vid, NSString *title, NSString *channel);
+BOOL SLResumeAddOld(NSString *vid, double t, double d, NSString *title, NSString *channel, double at);
+// Anciennes vidéos commencées, lues dans le fil Abonnements (connexion de l'app YouTube)
+void SLImportInstall(void);
+void SLImportSubscriptions(BOOL force, void (^done)(NSUInteger added, NSString *status));
 // Onglet « Finir » dans la barre du bas de YouTube
 void SLFinishInstall(void);
 void SLFinishHide(void);
