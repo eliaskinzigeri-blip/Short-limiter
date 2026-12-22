@@ -63,23 +63,23 @@ static void SLCollect(UIViewController *vc, NSMutableArray *out, int depth) {
     if (vc.presentedViewController.presentingViewController == vc) SLCollect(vc.presentedViewController, out, depth + 1);
 }
 
-/// Lecteur de la page de la vidéo (ouverte), pas un aperçu qui joue tout seul dans le fil (lecture au survol).
+/// Lecteur d'une vidéo ouverte, pas un aperçu qui joue tout seul dans le fil (lecture au survol) :
+/// les aperçus sont dans une cellule de liste, le lecteur de la page de la vidéo non.
 static BOOL SLIsWatchPlayer(UIViewController *p) {
+    BOOL inCell = NO;
     NSMutableArray *chain = [NSMutableArray array];
-    BOOL watch = NO, inlineFeed = NO;
-    for (UIResponder *r = p.parentViewController ?: (UIResponder *)p.view.superview; r; r = r.nextResponder) {
-        if (![r isKindOfClass:UIViewController.class]) continue;
-        NSString *n = NSStringFromClass(r.class);
-        if (chain.count < 8) [chain addObject:n];
-        NSString *low = n.lowercaseString;
-        if ([low containsString:@"inline"] || [low containsString:@"feed"] || [low containsString:@"reel"]) inlineFeed = YES;
-        if ([low containsString:@"watch"] && ![low containsString:@"watchfeed"]) watch = YES;
+    for (UIView *v = p.view.superview; v; v = v.superview) {
+        if ([v isKindOfClass:UICollectionViewCell.class] || [v isKindOfClass:UITableViewCell.class]) { inCell = YES; }
+        if (chain.count < 10) [chain addObject:NSStringFromClass(v.class)];
     }
-    BOOL ok = watch && !inlineFeed;
-    [SLCore.shared logOnce:[NSString stringWithFormat:@"player-%d", ok]
-                      text:[NSString stringWithFormat:@"Reprise : lecteur %@ (%@)", ok ? @"de vidéo ouverte" : @"ignoré (aperçu)",
+    for (UIViewController *vc = p.parentViewController; vc; vc = vc.parentViewController) {
+        NSString *low = NSStringFromClass(vc.class).lowercaseString;
+        if ([low containsString:@"inline"]) inCell = YES;
+    }
+    [SLCore.shared logOnce:[NSString stringWithFormat:@"player-%d", !inCell]
+                      text:[NSString stringWithFormat:@"Reprise : lecteur %@ (%@)", inCell ? @"ignoré (aperçu dans le fil)" : @"de vidéo ouverte",
                             [chain componentsJoinedByString:@" < "]]];
-    return ok;
+    return !inCell;
 }
 
 /// Lecteur des vidéos classiques affiché (le plus grand à l'écran).

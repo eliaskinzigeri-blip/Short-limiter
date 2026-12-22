@@ -305,6 +305,10 @@ static SLFinishSource *gSource;
     return [UISwipeActionsConfiguration configurationWithActions:@[del]];
 }
 
+- (void)otherTab {
+    SLFinishHide();
+}
+
 /// Toucher un autre onglet ferme « Finir »
 - (void)barTapped:(UITapGestureRecognizer *)g {
     SLFinishItem *item = gItem;
@@ -470,6 +474,21 @@ static void SLLayoutBar(UIView *bar) {
                                                    (unsigned long)items.count, NSStringFromClass(container.class)]];
     }
     SLStyleFrom(mine, ref);
+    // Toucher n'importe quel autre onglet ferme « Finir » (sur leurs propres boutons, plus sûr qu'un geste)
+    if (!gSource) gSource = [SLFinishSource new];
+    for (UIView *it in all) {
+        NSMutableArray *stack = [NSMutableArray arrayWithObject:it];
+        while (stack.count) {
+            UIView *v = stack.lastObject; [stack removeLastObject];
+            if ([v isKindOfClass:UIControl.class]) {
+                UIControl *c = (UIControl *)v;
+                if (![[c actionsForTarget:gSource forControlEvent:UIControlEventTouchDown] containsObject:@"otherTab"]) {
+                    [c addTarget:gSource action:@selector(otherTab) forControlEvents:UIControlEventTouchDown];
+                }
+            }
+            [stack addObjectsFromArray:v.subviews];
+        }
+    }
     if ([container isKindOfClass:UIStackView.class]) {
         UIStackView *st = (UIStackView *)container;
         if (mine.superview != st) [st insertArrangedSubview:mine atIndex:MIN(at, st.arrangedSubviews.count)];
@@ -486,7 +505,7 @@ static void SLLayoutBar(UIView *bar) {
         if (W < container.bounds.size.width * 0.6) { left = 0; W = container.bounds.size.width; }
         NSUInteger n = items.count + 1;
         CGFloat slot = W / n;
-        CGRect f0 = items.firstObject.frame;
+        CGRect f0 = ref.frame; // même hauteur et même position verticale que l'onglet de référence
         NSMutableArray *ordered = [items mutableCopy];
         [ordered insertObject:mine atIndex:MIN(at, ordered.count)];
         for (NSUInteger i = 0; i < ordered.count; i++) {
