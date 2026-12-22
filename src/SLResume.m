@@ -26,7 +26,13 @@ void SLResumeSetEnabled(BOOL on) {
 
 static void SLResumeLoad(void) {
     if (gStore) return;
-    NSDictionary *d = [NSUserDefaults.standardUserDefaults dictionaryForKey:SLResumeKey];
+    NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
+    // Les versions d'avant gardaient aussi les aperçus du fil (lecture au survol) : on repart d'une liste propre
+    if (![u boolForKey:@"ShortLimiter.resumeV2"]) {
+        [u removeObjectForKey:SLResumeKey];
+        [u setBool:YES forKey:@"ShortLimiter.resumeV2"];
+    }
+    NSDictionary *d = [u dictionaryForKey:SLResumeKey];
     gStore = d ? [d mutableCopy] : [NSMutableDictionary dictionary];
 }
 
@@ -57,6 +63,25 @@ static void SLCollect(UIViewController *vc, NSMutableArray *out, int depth) {
     if (vc.presentedViewController.presentingViewController == vc) SLCollect(vc.presentedViewController, out, depth + 1);
 }
 
+/// Lecteur de la page de la vidéo (ouverte), pas un aperçu qui joue tout seul dans le fil (lecture au survol).
+static BOOL SLIsWatchPlayer(UIViewController *p) {
+    NSMutableArray *chain = [NSMutableArray array];
+    BOOL watch = NO, inlineFeed = NO;
+    for (UIResponder *r = p.parentViewController ?: (UIResponder *)p.view.superview; r; r = r.nextResponder) {
+        if (![r isKindOfClass:UIViewController.class]) continue;
+        NSString *n = NSStringFromClass(r.class);
+        if (chain.count < 8) [chain addObject:n];
+        NSString *low = n.lowercaseString;
+        if ([low containsString:@"inline"] || [low containsString:@"feed"] || [low containsString:@"reel"]) inlineFeed = YES;
+        if ([low containsString:@"watch"] && ![low containsString:@"watchfeed"]) watch = YES;
+    }
+    BOOL ok = watch && !inlineFeed;
+    [SLCore.shared logOnce:[NSString stringWithFormat:@"player-%d", ok]
+                      text:[NSString stringWithFormat:@"Reprise : lecteur %@ (%@)", ok ? @"de vidéo ouverte" : @"ignoré (aperçu)",
+                            [chain componentsJoinedByString:@" < "]]];
+    return ok;
+}
+
 /// Lecteur des vidéos classiques affiché (le plus grand à l'écran).
 static UIViewController *SLFindPlayer(void) {
     Class cls = NSClassFromString(@"YTPlayerViewController");
@@ -70,7 +95,7 @@ static UIViewController *SLFindPlayer(void) {
             NSMutableArray *vcs = [NSMutableArray array];
             SLCollect(w.rootViewController, vcs, 0);
             for (UIViewController *vc in vcs) {
-                if (![vc isKindOfClass:cls] || !vc.isViewLoaded || !vc.view.window) continue;
+                if (![vc isKindOfClass:cls] || !vc.isViewLoaded || !vc.view.window || !SLIsWatchPlayer(vc)) continue;
                 CGRect r = [vc.view convertRect:vc.view.bounds toView:nil];
                 CGFloat area = r.size.width * r.size.height;
                 if (area > bestArea) { bestArea = area; best = vc; }

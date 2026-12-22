@@ -443,8 +443,11 @@ static void SLLayoutBar(UIView *bar) {
     if (!SLResumeEnabled()) { [[bar viewWithTag:SLFinishTag] removeFromSuperview]; return; }
     Class cls = NSClassFromString(@"YTPivotBarItemView");
     if (!cls) return;
+    NSMutableArray<UIView *> *all = [NSMutableArray array];
+    SLFindItems(bar, cls, all, 0);
+    // Onglets réellement affichés seulement (YouTube garde parfois un onglet caché, comme « Créer »)
     NSMutableArray<UIView *> *items = [NSMutableArray array];
-    SLFindItems(bar, cls, items, 0);
+    for (UIView *v in all) if (!v.hidden && v.alpha > 0.01 && v.bounds.size.width > 4) [items addObject:v];
     if (items.count < 2) return;
     [items sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
         CGFloat xa = [a convertRect:a.bounds toView:bar].origin.x, xb = [b convertRect:b.bounds toView:bar].origin.x;
@@ -472,8 +475,15 @@ static void SLLayoutBar(UIView *bar) {
         if (mine.superview != st) [st insertArrangedSubview:mine atIndex:MIN(at, st.arrangedSubviews.count)];
     } else {
         if (mine.superview != container) [container addSubview:mine];
-        // Partage égal de la largeur entre tous les onglets, « Finir » compris
-        CGFloat W = container.bounds.size.width;
+        // Partage égal de la largeur entre les onglets affichés, « Finir » compris, sur la zone qu'ils occupaient
+        CGFloat left = CGFLOAT_MAX, right = 0;
+        for (UIView *v in items) { left = MIN(left, CGRectGetMinX(v.frame)); right = MAX(right, CGRectGetMaxX(v.frame)); }
+        if (mine.superview == container && mine.frame.size.width > 0) {
+            left = MIN(left, CGRectGetMinX(mine.frame));
+            right = MAX(right, CGRectGetMaxX(mine.frame));
+        }
+        CGFloat W = right - left;
+        if (W < container.bounds.size.width * 0.6) { left = 0; W = container.bounds.size.width; }
         NSUInteger n = items.count + 1;
         CGFloat slot = W / n;
         CGRect f0 = items.firstObject.frame;
@@ -482,7 +492,7 @@ static void SLLayoutBar(UIView *bar) {
         for (NSUInteger i = 0; i < ordered.count; i++) {
             UIView *v = ordered[i];
             CGRect f = v == mine ? f0 : v.frame;
-            v.frame = CGRectMake(round(slot * i), f.origin.y, round(slot), f.size.height);
+            v.frame = CGRectMake(round(left + slot * i), f.origin.y, round(slot), f.size.height);
         }
     }
     [mine setNeedsLayout];
