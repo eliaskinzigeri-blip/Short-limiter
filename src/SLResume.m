@@ -65,38 +65,25 @@ static void SLCollect(UIViewController *vc, NSMutableArray *out, int depth) {
 
 /// Lecteur d'une vidéo ouverte, pas un aperçu qui joue tout seul dans le fil (lecture au survol) :
 /// les aperçus sont dans une cellule de liste, le lecteur de la page de la vidéo non.
-/// Le résultat est gardé tant que le lecteur ne change pas de place (YouTube réutilise le lecteur d'un aperçu touché).
 static BOOL SLIsWatchPlayer(UIViewController *p) {
-    static NSMapTable *verdicts; // lecteur → [vue parente, résultat]
-    if (!verdicts) verdicts = [NSMapTable weakToStrongObjectsMapTable];
-    UIView *parent = p.view.superview;
-    NSArray *cached = [verdicts objectForKey:p];
-    if (cached && cached[0] == (id)parent) return [cached[1] boolValue];
     BOOL inCell = NO;
-    for (UIView *v = parent; v && !inCell; v = v.superview)
-        if ([v isKindOfClass:UICollectionViewCell.class] || [v isKindOfClass:UITableViewCell.class]) inCell = YES;
-    for (UIViewController *vc = p.parentViewController; vc && !inCell; vc = vc.parentViewController)
-        if ([NSStringFromClass(vc.class).lowercaseString containsString:@"inline"]) inCell = YES;
-    [verdicts setObject:@[parent ?: (id)NSNull.null, @(!inCell)] forKey:p];
-    static BOOL logged[2];
-    if (!logged[!inCell]) {
-        logged[!inCell] = YES;
-        NSMutableArray *chain = [NSMutableArray array];
-        for (UIView *v = parent; v && chain.count < 10; v = v.superview) [chain addObject:NSStringFromClass(v.class)];
-        [SLCore.shared log:[NSString stringWithFormat:@"Reprise : lecteur %@ (%@)", inCell ? @"ignoré (aperçu dans le fil)" : @"de vidéo ouverte",
-                            [chain componentsJoinedByString:@" < "]]];
+    NSMutableArray *chain = [NSMutableArray array];
+    for (UIView *v = p.view.superview; v; v = v.superview) {
+        if ([v isKindOfClass:UICollectionViewCell.class] || [v isKindOfClass:UITableViewCell.class]) { inCell = YES; }
+        if (chain.count < 10) [chain addObject:NSStringFromClass(v.class)];
     }
+    for (UIViewController *vc = p.parentViewController; vc; vc = vc.parentViewController) {
+        NSString *low = NSStringFromClass(vc.class).lowercaseString;
+        if ([low containsString:@"inline"]) inCell = YES;
+    }
+    [SLCore.shared logOnce:[NSString stringWithFormat:@"player-%d", !inCell]
+                      text:[NSString stringWithFormat:@"Reprise : lecteur %@ (%@)", inCell ? @"ignoré (aperçu dans le fil)" : @"de vidéo ouverte",
+                            [chain componentsJoinedByString:@" < "]]];
     return !inCell;
 }
 
-/// Lecteur des vidéos classiques affiché (le plus grand à l'écran). Le dernier trouvé est réutilisé ;
-/// la recherche complète dans les écrans de l'app n'est refaite que toutes les 3 secondes.
+/// Lecteur des vidéos classiques affiché (le plus grand à l'écran).
 static UIViewController *SLFindPlayer(void) {
-    static __weak UIViewController *last;
-    static int sinceScan;
-    UIViewController *cached = last;
-    if (cached && cached.isViewLoaded && cached.view.window && ++sinceScan < 3 && SLIsWatchPlayer(cached)) return cached;
-    sinceScan = 0;
     Class cls = NSClassFromString(@"YTPlayerViewController");
     if (!cls) return nil;
     UIViewController *best = nil;
@@ -115,7 +102,6 @@ static UIViewController *SLFindPlayer(void) {
             }
         }
     }
-    last = best;
     return best;
 }
 
@@ -229,7 +215,7 @@ void SLResumeTick(BOOL onShorts) {
         gStore[vid] = e;
         gDirty = YES;
     }
-    if (gDirty && (!gLastSave || -gLastSave.timeIntervalSinceNow > 10)) SLResumeFlush(); // et à la sortie de l'app
+    if (gDirty && (!gLastSave || -gLastSave.timeIntervalSinceNow > 5)) SLResumeFlush();
 }
 
 #pragma mark - Pour l'onglet « Finir »
