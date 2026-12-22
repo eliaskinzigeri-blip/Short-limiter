@@ -473,7 +473,10 @@ static void SLStyleFrom(SLFinishItem *mine, UIView *ref) {
     }
 }
 
+static __weak UIView *gBar;
+
 static void SLLayoutBar(UIView *bar) {
+    gBar = bar;
     if (!SLResumeEnabled()) { [[bar viewWithTag:SLFinishTag] removeFromSuperview]; return; }
     Class cls = NSClassFromString(@"YTPivotBarItemView");
     if (!cls) return;
@@ -575,6 +578,59 @@ void SLFinishInstall(void) {
     IMP imp = imp_implementationWithBlock(^(UIView *self) {
         orig(self, @selector(layoutSubviews));
         @try { SLLayoutBar(self); } @catch (NSException *e) {}
+        // Les onglets de YouTube finissent souvent leur mise en place juste après : on repasse au tour suivant
+        static BOOL scheduled;
+        if (!scheduled) {
+            scheduled = YES;
+            __weak UIView *weakBar = self;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                scheduled = NO;
+                UIView *b = weakBar;
+                if (b) @try { SLLayoutBar(b); } @catch (NSException *e) {}
+            });
+        }
     });
     if (!class_addMethod(bar, @selector(layoutSubviews), imp, method_getTypeEncoding(m))) method_setImplementation(m, imp);
+
+    // Toucher la barre du bas ailleurs que sur « Finir » ferme « Finir », quoi que fasse YouTube de ce toucher
+    Method se = class_getInstanceMethod(UIWindow.class, @selector(sendEvent:));
+    if (se) {
+        void (*origSend)(id, SEL, UIEvent *) = (void *)method_getImplementation(se);
+        method_setImplementation(se, imp_implementationWithBlock(^(UIWindow *w, UIEvent *e) {
+            if (gOverlay && !gOverlay.hidden && gOverlay.window == w && e.type == UIEventTypeTouches) {
+                UIView *b = gBar;
+                for (UITouch *t in e.allTouches) {
+                    if (t.phase != UITouchPhaseBegan || !b.window) continue;
+                    CGPoint inBar = [t locationInView:b];
+                    if (!CGRectContainsPoint(b.bounds, inBar)) continue;
+                    SLFinishItem *mine = gItem;
+                    if (mine && CGRectContainsPoint(mine.bounds, [t locationInView:mine])) continue;
+                    SLFinishHide();
+                }
+            }
+            origSend(w, @selector(sendEvent:), e);
+        }));
+    }
+}
+
+/// Appelé chaque seconde : remet la barre en place tant qu'elle n'est pas stable (lancement, rotation…).
+void SLFinishTick(void) {
+    UIView *b = gBar;
+    if (!b) {
+        Class cls = NSClassFromString(@"YTPivotBarView");
+        if (!cls) return;
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:UIWindowScene.class]) continue;
+            for (UIWindow *w in ((UIWindowScene *)scene).windows) {
+                NSMutableArray *stack = [NSMutableArray arrayWithObject:w];
+                int seen = 0;
+                while (stack.count && seen < 4000 && !b) {
+                    UIView *v = stack.lastObject; [stack removeLastObject]; seen++;
+                    if ([v isKindOfClass:cls]) b = v;
+                    [stack addObjectsFromArray:v.subviews];
+                }
+            }
+        }
+    }
+    if (b.window) @try { SLLayoutBar(b); } @catch (NSException *e) {}
 }

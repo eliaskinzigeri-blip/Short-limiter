@@ -354,6 +354,7 @@ static NSDate *SLNextMidnight(void) {
     }
     _lastTick = now;
     if (active) SLResumeTick(on);
+    if (active) SLFinishTick();
 
     if (on && self.isBlocked) [self tryExit:NO];
     [[SLOverlay shared] refresh];

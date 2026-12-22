@@ -91,3 +91,4 @@ void SLImportSubscriptions(BOOL force, void (^done)(NSUInteger added, NSString *
 // Onglet « Finir » dans la barre du bas de YouTube
 void SLFinishInstall(void);
 void SLFinishHide(void);
+void SLFinishTick(void);
