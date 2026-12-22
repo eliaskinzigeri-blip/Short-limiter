@@ -6,7 +6,6 @@
 #import <objc/message.h>
 
 static const NSInteger SLFinishTag = 0x51F1;
-static char SLBarTapKey;
 
 @class SLFinishItem;
 static __weak SLFinishItem *gItem;
@@ -237,7 +236,7 @@ static void SLOpenVideo(NSString *vid) {
 
 #pragma mark - Écran « Finir »
 
-@interface SLFinishSource : NSObject <UITableViewDataSource, UITableViewDelegate, UIGestureRecognizerDelegate>
+@interface SLFinishSource : NSObject <UITableViewDataSource, UITableViewDelegate>
 @end
 
 static SLFinishSource *gSource;
@@ -322,18 +321,6 @@ static SLFinishSource *gSource;
     });
 }
 
-- (void)otherTab {
-    SLFinishHide();
-}
-
-/// Toucher un autre onglet ferme « Finir »
-- (void)barTapped:(UITapGestureRecognizer *)g {
-    SLFinishItem *item = gItem;
-    if (item && CGRectContainsPoint(item.bounds, [g locationInView:item])) return;
-    SLFinishHide();
-}
-
-- (BOOL)gestureRecognizer:(UIGestureRecognizer *)a shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)b { return YES; }
 @end
 
 static UIWindow *SLAppWindow(void) {
@@ -474,18 +461,22 @@ static void SLStyleFrom(SLFinishItem *mine, UIView *ref) {
 }
 
 static __weak UIView *gBar;
+static __weak UIView *gStyledRef; // onglet dont le style a déjà été copié
+static int gStable;               // secondes sans rien à corriger (au-delà, la vérification s'arrête)
 
-static void SLLayoutBar(UIView *bar) {
+/// Remet « Finir » à sa place. Renvoie YES si quelque chose a dû bouger.
+static BOOL SLLayoutBar(UIView *bar) {
     gBar = bar;
-    if (!SLResumeEnabled()) { [[bar viewWithTag:SLFinishTag] removeFromSuperview]; return; }
+    if (!SLResumeEnabled()) { [[bar viewWithTag:SLFinishTag] removeFromSuperview]; return NO; }
     Class cls = NSClassFromString(@"YTPivotBarItemView");
-    if (!cls) return;
+    if (!cls) return NO;
+    BOOL changed = NO;
     NSMutableArray<UIView *> *all = [NSMutableArray array];
     SLFindItems(bar, cls, all, 0);
     // Onglets réellement affichés seulement (YouTube garde parfois un onglet caché, comme « Créer »)
     NSMutableArray<UIView *> *items = [NSMutableArray array];
     for (UIView *v in all) if (!v.hidden && v.alpha > 0.01 && v.bounds.size.width > 4) [items addObject:v];
-    if (items.count < 2) return;
+    if (items.count < 2) return NO;
     [items sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
         CGFloat xa = [a convertRect:a.bounds toView:bar].origin.x, xb = [b convertRect:b.bounds toView:bar].origin.x;
         return xa < xb ? NSOrderedAscending : xa > xb ? NSOrderedDescending : NSOrderedSame;
@@ -503,30 +494,16 @@ static void SLLayoutBar(UIView *bar) {
         mine = [SLFinishItem new];
         [mine addTarget:mine action:@selector(sl_tap) forControlEvents:UIControlEventTouchUpInside];
         gItem = mine;
+        changed = YES;
         [SLCore.shared logOnce:@"finish-tab" text:[NSString stringWithFormat:@"Finir : onglet ajouté (%lu onglets, dans %@)",
                                                    (unsigned long)items.count, NSStringFromClass(container.class)]];
     }
-    SLStyleFrom(mine, ref);
-    // Toucher n'importe quel autre onglet ferme « Finir » (sur leurs propres boutons, plus sûr qu'un geste)
-    if (!gSource) gSource = [SLFinishSource new];
-    for (UIView *it in all) {
-        NSMutableArray *stack = [NSMutableArray arrayWithObject:it];
-        while (stack.count) {
-            UIView *v = stack.lastObject; [stack removeLastObject];
-            if ([v isKindOfClass:UIControl.class]) {
-                UIControl *c = (UIControl *)v;
-                if (![[c actionsForTarget:gSource forControlEvent:UIControlEventTouchDown] containsObject:@"otherTab"]) {
-                    [c addTarget:gSource action:@selector(otherTab) forControlEvents:UIControlEventTouchDown];
-                }
-            }
-            [stack addObjectsFromArray:v.subviews];
-        }
-    }
+    if (gStyledRef != ref || changed) { SLStyleFrom(mine, ref); gStyledRef = ref; [mine setNeedsLayout]; }
     if ([container isKindOfClass:UIStackView.class]) {
         UIStackView *st = (UIStackView *)container;
-        if (mine.superview != st) [st insertArrangedSubview:mine atIndex:MIN(at, st.arrangedSubviews.count)];
+        if (mine.superview != st) { [st insertArrangedSubview:mine atIndex:MIN(at, st.arrangedSubviews.count)]; changed = YES; }
     } else {
-        if (mine.superview != container) [container addSubview:mine];
+        if (mine.superview != container) { [container addSubview:mine]; changed = YES; }
         // Partage égal de la largeur entre les onglets affichés, « Finir » compris, sur la zone qu'ils occupaient
         CGFloat left = CGFLOAT_MAX, right = 0;
         for (UIView *v in items) { left = MIN(left, CGRectGetMinX(v.frame)); right = MAX(right, CGRectGetMaxX(v.frame)); }
@@ -544,19 +521,12 @@ static void SLLayoutBar(UIView *bar) {
         for (NSUInteger i = 0; i < ordered.count; i++) {
             UIView *v = ordered[i];
             CGRect f = v == mine ? f0 : v.frame;
-            v.frame = CGRectMake(round(left + slot * i), f.origin.y, round(slot), f.size.height);
+            CGRect want = CGRectMake(round(left + slot * i), f.origin.y, round(slot), f.size.height);
+            if (!CGRectEqualToRect(v.frame, want)) { v.frame = want; changed = YES; } // seulement si ça bouge
         }
     }
-    [mine setNeedsLayout];
-    // Toucher un autre onglet referme « Finir »
-    if (!objc_getAssociatedObject(bar, &SLBarTapKey)) {
-        if (!gSource) gSource = [SLFinishSource new];
-        UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:gSource action:@selector(barTapped:)];
-        tap.cancelsTouchesInView = NO;
-        tap.delegate = gSource;
-        [bar addGestureRecognizer:tap];
-        objc_setAssociatedObject(bar, &SLBarTapKey, tap, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
+    if (changed) gStable = 0;
+    return changed;
 }
 
 @implementation SLFinishItem (Tap)
@@ -613,8 +583,10 @@ void SLFinishInstall(void) {
     }
 }
 
-/// Appelé chaque seconde : remet la barre en place tant qu'elle n'est pas stable (lancement, rotation…).
+/// Appelé chaque seconde : remet la barre en place tant qu'elle n'est pas stable (lancement, rotation…),
+/// puis s'arrête après 5 secondes sans changement (la mise en page de la barre prend le relais).
 void SLFinishTick(void) {
+    if (gBar && gStable >= 5) return;
     UIView *b = gBar;
     if (!b) {
         Class cls = NSClassFromString(@"YTPivotBarView");
@@ -632,5 +604,8 @@ void SLFinishTick(void) {
             }
         }
     }
-    if (b.window) @try { SLLayoutBar(b); } @catch (NSException *e) {}
+    if (!b.window) return;
+    BOOL changed = NO;
+    @try { changed = SLLayoutBar(b); } @catch (NSException *e) {}
+    if (!changed) gStable++;
 }
